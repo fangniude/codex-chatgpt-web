@@ -305,7 +305,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("smoke keeps the active model
 }, 15_000);
 
 // Sliderless-picker reproduction and initial regression cases contributed in #876.
-for (const scenario of ["immediate", "delayed", "missing-selected-model", "cancelled-slider"])
+for (const scenario of ["immediate", "delayed", "missing-selected-model", "disabled-selected-model", "cancelled-slider"])
 test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless default picker (${scenario})`, async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });
   try {
@@ -317,7 +317,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
       <button type="button" ${scenario === "delayed" ? "hidden" : ""} data-codex-intelligence-trigger="true" data-composer-navigation-target="reasoning"
         aria-haspopup="menu" aria-controls="picker" aria-expanded="false">Medium</button></form>
       <div id="picker" role="menu" hidden><div data-model-picker-view="advanced">
-        <div role="menuitemradio" aria-checked="true">6</div>
+        <div role="menuitemradio" aria-checked="true" ${scenario === "disabled-selected-model" ? "data-disabled" : ""}>6</div>
         <div role="menuitemradio" aria-checked="false">GPT-5.6 Sol</div>
         <div id="effort"></div>
       </div></div><script>
@@ -356,10 +356,10 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
       expect(await page.locator('#picker').isVisible()).toBe(false);
       return "CODEX WEB GPT READY";
     };
-    if (scenario === "missing-selected-model" || scenario === "cancelled-slider") {
+    if (scenario === "missing-selected-model" || scenario === "disabled-selected-model" || scenario === "cancelled-slider") {
       const failure = await worker.smokeTestExclusive(abort.signal)
         .then(() => undefined, (error: unknown) => error);
-      expect(failure).toMatchObject(scenario === "missing-selected-model"
+      expect(failure).toMatchObject(scenario === "missing-selected-model" || scenario === "disabled-selected-model"
         ? { code: "upstream_server_error", retryable: false }
         : { name: "AbortError" });
       expect(turns).toBe(0);

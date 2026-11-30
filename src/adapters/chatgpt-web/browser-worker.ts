@@ -3855,7 +3855,7 @@ export class ChatGptBrowserWorker {
           // The advanced picker has model rows but no effort slider until its current row is
           // selected. Clicking only the uniquely checked enabled row preserves that model.
           const currentModel = activation.menu
-            .locator('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])')
+            .locator('[role="menuitemradio"][aria-checked="true"]:not([data-disabled]):not([aria-disabled="true"])')
             .filter({ visible: true });
           if (await currentModel.count() !== 1) {
             throw chatGptModelControlUnavailableAdapterError(
