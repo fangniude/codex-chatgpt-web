@@ -47,6 +47,7 @@
     "app:package": "bun run --cwd launcher package",
     "app:smoke": "bun run --cwd launcher smoke:package",
     "launcher:dev": "bun run --cwd launcher dev",
+    "launcher:start": "bun run scripts/build-browser-helper.ts && bun run launcher:build && bun run --cwd launcher start",
     "launcher:audit": "bun run --cwd launcher audit",
     "launcher:typecheck": "bun run --cwd launcher typecheck",
     "launcher:build": "bun run --cwd launcher build",
