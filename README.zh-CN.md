@@ -181,6 +181,8 @@ bun run app:package
 
 `dev:launcher` 在 `~/.codex-chatgpt-web-dev` 下使用独立配置和账户。`dev:chat` 使用真实浏览器与压缩流程，并提供明确的模拟工具结果，不改变正常 Codex 路由。设置和命令请参阅 [DEV chat harness](docs/dev-chat.md)。
 
+个人 Fork 的保存和源项目同步流程见[个人 Fork 同步指南](docs/fork-sync.zh-CN.md)。
+
 </details>
 
 ## Star History
