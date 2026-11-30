@@ -3848,11 +3848,25 @@ export class ChatGptBrowserWorker {
     let account = { solAvailable: false, extraHighAvailable: false, proAvailable: false };
     if (control) {
       try {
-        // Smoke owns its model selection; capability inspection only reads the resulting range.
-        const activation = await activateChatGptEffortMenu(page, control);
+        // Smoke verifies the active model's effort range without changing the user's model.
+        let activation = await activateChatGptEffortMenu(page, control);
         abortSignal?.throwIfAborted();
-        const selected = await selectChatGptModelFamily(activation, "5.6", () => activateChatGptEffortMenu(page, control));
-        account = await readChatGptEffortCapabilities(selected, { signal: abortSignal });
+        if (await activation.slider.count() === 0) {
+          // The advanced picker has model rows but no effort slider until its current row is
+          // selected. Clicking only the uniquely checked enabled row preserves that model.
+          const currentModel = activation.menu
+            .locator('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])')
+            .filter({ visible: true });
+          if (await currentModel.count() !== 1) {
+            throw chatGptModelControlUnavailableAdapterError(
+              "Could not identify one currently selected enabled model in ChatGPT's sliderless picker",
+            );
+          }
+          await currentModel.click({ timeout: 5_000 });
+          abortSignal?.throwIfAborted();
+          activation = await activateChatGptEffortMenu(page, control);
+        }
+        account = await readChatGptEffortCapabilities(activation, { signal: abortSignal });
       } finally {
         await page.keyboard.press("Escape").catch(() => {});
       }
@@ -3867,7 +3881,6 @@ export class ChatGptBrowserWorker {
     const response = await this.runBrowserTurn({
       traceId,
       modelId,
-      modelFamily: account.solAvailable ? "5.6" : undefined,
       reasoning,
       capabilities,
       prepare: async () => ({ text: CHATGPT_SMOKE_TEXT, images: [], release: () => {} }),

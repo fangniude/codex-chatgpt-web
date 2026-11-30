@@ -251,8 +251,61 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`real slider ${scenario} keep
   } finally { await browser.close(); }
 }, 120_000);
 
+test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("smoke keeps the active model when GPT-5.6 is absent", async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<form data-chatgpt-composer>
+      <div contenteditable="true" data-composer-markdown role="textbox">Draft</div>
+      <button type="button" data-codex-intelligence-trigger="true" data-composer-navigation-target="reasoning"
+        aria-haspopup="menu" aria-controls="picker" aria-expanded="false">6.2 Medium</button></form>
+      <div id="picker" role="menu" hidden><div data-model-picker-view="advanced">
+        <div role="menuitemradio" aria-checked="true" data-model-selected="true">
+          <div data-menu-row-content><span>Latest</span></div>
+        </div>
+        <div id="effort"></div>
+      </div></div><script>
+        const control=document.querySelector('button'),menu=document.querySelector('#picker');
+        const view=document.querySelector('[data-model-picker-view]');
+        control.onclick=()=>{menu.hidden=false;control.setAttribute('aria-expanded','true');};
+        document.querySelector('[role=menuitemradio]').onclick=()=>{
+          view.setAttribute('data-model-picker-view','simple');
+          document.querySelector('#effort').innerHTML='<span id="status" role="status">6.2 High, 3 of 5.</span>'
+            +'<div role="menuitem" tabindex="0" aria-describedby="status">'
+            +'<div data-model-picker-power-slider style="height:30px;width:250px">'
+            +'<span data-orientation="horizontal" aria-disabled="false">'
+            +Array.from({length:5},(_,i)=>'<span data-selected="'+(i<=2)+'"></span>').join('')
+            +'<span role="slider" aria-hidden="true" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2"></span></span></div></div>';
+          control.textContent='6.2 High';
+        };
+        document.addEventListener('keydown',event=>{
+          if(event.key==='Escape'){menu.hidden=true;control.setAttribute('aria-expanded','false');}
+        });
+      </script>`);
+    const worker = Object.create(ChatGptBrowserWorker.prototype) as any;
+    worker.ensurePage = async () => page;
+    worker.prepareChatSurface = async () => {};
+    worker.activeComposer = async () => page.locator(CHATGPT_COMPOSER_SELECTOR).filter({ visible: true });
+    let turns = 0;
+    worker.runBrowserTurn = async (options: any) => {
+      turns += 1;
+      expect(options.modelFamily).toBeUndefined();
+      expect(options.reasoning).toBe("high");
+      expect(options.capabilities).toEqual({
+        solAvailable: true, extraHighAvailable: true, proAvailable: true, localToolsEnabled: false,
+      });
+      expect((await page.locator('[role=menuitemradio][aria-checked=true]').innerText()).trim()).toBe("Latest");
+      expect(await page.locator("#picker").isVisible()).toBe(false);
+      return "CODEX WEB GPT READY";
+    };
+
+    expect(await worker.smokeTestExclusive()).toMatchObject({ response: "CODEX WEB GPT READY" });
+    expect(turns).toBe(1);
+  } finally { await browser.close(); }
+}, 15_000);
+
 // Sliderless-picker reproduction and initial regression cases contributed in #876.
-for (const scenario of ["immediate", "delayed", "missing-family", "cancelled-slider"])
+for (const scenario of ["immediate", "delayed", "missing-selected-model", "cancelled-slider"])
 test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless default picker (${scenario})`, async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });
   try {
@@ -272,19 +325,18 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
         const view=document.querySelector('[data-model-picker-view]');
         if (${scenario === "delayed"}) setTimeout(()=>{control.hidden=false;},300);
         control.onclick=()=>{menu.hidden=false;control.setAttribute('aria-expanded','true');};
-        document.querySelectorAll('[role=menuitemradio]')[1].onclick=()=>{
-          document.querySelectorAll('[role=menuitemradio]').forEach((el,i)=>el.setAttribute('aria-checked',String(i===1)));
+        document.querySelectorAll('[role=menuitemradio]')[0].onclick=()=>{
           view.setAttribute('data-model-picker-view','simple');
           if (${scenario === "cancelled-slider"}) {setTimeout(()=>window.cancelSmoke(),100);return;}
-          document.querySelector('#effort').innerHTML='<span id="status" role="status">5.6 Sol High, 3 of 5.</span>'
+          document.querySelector('#effort').innerHTML='<span id="status" role="status">6 High, 3 of 5.</span>'
             +'<div role="menuitem" tabindex="0" aria-describedby="status">'
             +'<div data-model-picker-power-slider style="height:30px;width:250px">'
             +'<span data-orientation="horizontal" aria-disabled="false">'
             +Array.from({length:5},(_,i)=>'<span data-selected="'+(i<=2)+'"></span>').join('')
             +'<span role="slider" aria-hidden="true" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2"></span></span></div></div>';
-          control.textContent='5.6 Sol High';
+          control.textContent='6 High';
         };
-        if (${scenario === "missing-family"}) document.querySelectorAll('[role=menuitemradio]')[1].remove();
+        if (${scenario === "missing-selected-model"}) document.querySelectorAll('[role=menuitemradio][aria-checked=true]').forEach(el=>el.remove());
         document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.hidden=true;control.setAttribute('aria-expanded','false');}});
       </script>`);
     expect(await page.locator('[role=slider]').count()).toBe(0);
@@ -295,20 +347,20 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
     let turns = 0;
     worker.runBrowserTurn = async (options: any) => {
       turns += 1;
-      expect(options.modelFamily).toBe("5.6");
+      expect(options.modelFamily).toBeUndefined();
       expect(options.reasoning).toBe("high");
       expect(options.capabilities).toEqual({
         solAvailable: true, extraHighAvailable: true, proAvailable: true, localToolsEnabled: false,
       });
-      expect(await page.locator('[role=menuitemradio][aria-checked=true]').textContent()).toBe("GPT-5.6 Sol");
+      expect(await page.locator('[role=menuitemradio][aria-checked=true]').textContent()).toBe("6");
       expect(await page.locator('#picker').isVisible()).toBe(false);
       return "CODEX WEB GPT READY";
     };
-    if (scenario === "missing-family" || scenario === "cancelled-slider") {
+    if (scenario === "missing-selected-model" || scenario === "cancelled-slider") {
       const failure = await worker.smokeTestExclusive(abort.signal)
         .then(() => undefined, (error: unknown) => error);
-      expect(failure).toMatchObject(scenario === "missing-family"
-        ? { code: "model_version_unavailable", retryable: false }
+      expect(failure).toMatchObject(scenario === "missing-selected-model"
+        ? { code: "upstream_server_error", retryable: false }
         : { name: "AbortError" });
       expect(turns).toBe(0);
       expect(await page.locator('#picker').isVisible()).toBe(false);
