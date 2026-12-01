@@ -7,10 +7,21 @@ import {
   parseChatGptModelAnnouncement,
   readChatGptModelAnnouncements,
 } from "../../chatgpt-ui/model-picker";
+import type { Locator } from "playwright-core";
 import type { ChatGptWebAdapterEffort, ChatGptWebModelFamily } from "../../chatgpt-web-models";
 import { ChatGptWebAdapterError } from "./adapter-error";
 
 type EffortMenu = ChatGptEffortActivation;
+
+export async function activateChatGptModelRow(row: Locator): Promise<void> {
+  // A Radix popover can intercept clicks while the row remains keyboard-accessible.
+  if (await row.getAttribute("data-radix-collection-item") !== null) {
+    if (!await row.isEnabled()) throw new Error("ChatGPT model row is disabled");
+    await row.press("Enter", { timeout: 5_000 });
+  } else {
+    await row.click({ timeout: 5_000 });
+  }
+}
 
 function familyError(family: ChatGptWebModelFamily, cause?: unknown): ChatGptWebAdapterError {
   return new ChatGptWebAdapterError(
@@ -38,7 +49,7 @@ export async function selectChatGptModelFamily(
     if (await option.count() === 1 && await option.getAttribute("aria-checked") === "true") return menu;
     await openChatGptModelRows(menu.menu);
     await option.waitFor({ state: "visible", timeout: 5_000 });
-    await option.click({ timeout: 5_000 });
+    await activateChatGptModelRow(option);
     // Choosing a family returns the open picker to its slider. Keep that surface:
     // Escape followed by an immediate reopen races the outgoing menu's cleanup.
     // Activation reuses the open menu and verifies its owner before returning it.

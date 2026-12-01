@@ -94,7 +94,7 @@ import {
 } from "../../launcher-browser-host";
 import { checkChatGptWebTransport } from "./transport-budget";
 import { LauncherBrowserHelperClient } from "./launcher-helper-client";
-import { assertChatGptModelFamily, chatGptModelFamilyMatches, hasConfirmedLockedInstant, selectChatGptModelFamily } from "./model-selection";
+import { activateChatGptModelRow, assertChatGptModelFamily, chatGptModelFamilyMatches, hasConfirmedLockedInstant, selectChatGptModelFamily } from "./model-selection";
 import { MAX_CHATGPT_BROWSER_TABS } from "./concurrency";
 import {
   ChatGptCompactionHandoffAccepted,
@@ -3862,7 +3862,7 @@ export class ChatGptBrowserWorker {
               "Could not identify one currently selected enabled model in ChatGPT's sliderless picker",
             );
           }
-          await currentModel.click({ timeout: 5_000 });
+          await activateChatGptModelRow(currentModel);
           abortSignal?.throwIfAborted();
           activation = await activateChatGptEffortMenu(page, control);
         }

@@ -260,15 +260,17 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("smoke keeps the active model
       <button type="button" data-codex-intelligence-trigger="true" data-composer-navigation-target="reasoning"
         aria-haspopup="menu" aria-controls="picker" aria-expanded="false">6.2 Medium</button></form>
       <div id="picker" role="menu" hidden><div data-model-picker-view="advanced">
-        <div role="menuitemradio" aria-checked="true" data-model-selected="true">
+        <div role="menuitemradio" aria-checked="true" data-model-selected="true" data-radix-collection-item tabindex="0">
           <div data-menu-row-content><span>Latest</span></div>
         </div>
+        <div style="position:fixed;inset:0;z-index:1"></div>
         <div id="effort"></div>
       </div></div><script>
         const control=document.querySelector('button'),menu=document.querySelector('#picker');
         const view=document.querySelector('[data-model-picker-view]');
         control.onclick=()=>{menu.hidden=false;control.setAttribute('aria-expanded','true');};
-        document.querySelector('[role=menuitemradio]').onclick=()=>{
+        document.querySelector('[role=menuitemradio]').onkeydown=event=>{
+          if(event.key!=='Enter')return;
           view.setAttribute('data-model-picker-view','simple');
           document.querySelector('#effort').innerHTML='<span id="status" role="status">6.2 High, 3 of 5.</span>'
             +'<div role="menuitem" tabindex="0" aria-describedby="status">'
@@ -305,7 +307,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("smoke keeps the active model
 }, 15_000);
 
 // Sliderless-picker reproduction and initial regression cases contributed in #876.
-for (const scenario of ["immediate", "delayed", "missing-selected-model", "disabled-selected-model", "cancelled-slider"])
+for (const scenario of ["immediate", "subtitle", "delayed", "missing-selected-model", "disabled-selected-model", "cancelled-slider"])
 test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless default picker (${scenario})`, async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHATGPT_DOM_TEST_BROWSER, headless: true });
   try {
@@ -317,15 +319,17 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
       <button type="button" ${scenario === "delayed" ? "hidden" : ""} data-codex-intelligence-trigger="true" data-composer-navigation-target="reasoning"
         aria-haspopup="menu" aria-controls="picker" aria-expanded="false">Medium</button></form>
       <div id="picker" role="menu" hidden><div data-model-picker-view="advanced">
-        <div role="menuitemradio" aria-checked="true" ${scenario === "disabled-selected-model" ? "data-disabled" : ""}>6</div>
-        <div role="menuitemradio" aria-checked="false">GPT-5.6 Sol</div>
+        <div role="menuitemradio" id="current-model" aria-checked="true" ${scenario === "disabled-selected-model" ? "data-disabled" : ""}>${scenario === "subtitle"
+          ? "<div data-menu-row-content><div><span>GPT-5.6 Sol</span><span>Ngừng cung cấp vào 23 tháng 12</span></div></div>"
+          : "6"}</div>
+        <div role="menuitemradio" aria-checked="false">${scenario === "subtitle" ? "6" : "GPT-5.6 Sol"}</div>
         <div id="effort"></div>
       </div></div><script>
         const control=document.querySelector('button'),menu=document.querySelector('#picker');
         const view=document.querySelector('[data-model-picker-view]');
         if (${scenario === "delayed"}) setTimeout(()=>{control.hidden=false;},300);
         control.onclick=()=>{menu.hidden=false;control.setAttribute('aria-expanded','true');};
-        document.querySelectorAll('[role=menuitemradio]')[0].onclick=()=>{
+        document.querySelector('#current-model').onclick=()=>{
           view.setAttribute('data-model-picker-view','simple');
           if (${scenario === "cancelled-slider"}) {setTimeout(()=>window.cancelSmoke(),100);return;}
           document.querySelector('#effort').innerHTML='<span id="status" role="status">6 High, 3 of 5.</span>'
@@ -352,7 +356,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)(`smoke handles a sliderless d
       expect(options.capabilities).toEqual({
         solAvailable: true, extraHighAvailable: true, proAvailable: true, localToolsEnabled: false,
       });
-      expect(await page.locator('[role=menuitemradio][aria-checked=true]').textContent()).toBe("6");
+      expect(await page.locator('[role=menuitemradio][aria-checked=true]').getAttribute('id')).toBe("current-model");
       expect(await page.locator('#picker').isVisible()).toBe(false);
       return "CODEX WEB GPT READY";
     };
@@ -480,7 +484,7 @@ test.skipIf(!process.env.CHATGPT_DOM_TEST_BROWSER)("the three-family limited Plu
         '<div role="menuitemradio" aria-checked="true" data-model-selected="true"><div data-menu-row-content><span>6</span></div></div>',
         '<div role="menuitemradio" aria-checked="false"><div data-menu-row-content><span>Latest</span></div></div>\n'
           + '<div role="menuitemradio" aria-checked="true" data-model-selected="true"><div data-menu-row-content><span>6</span></div></div>',
-      );
+      ).replace("<span>GPT-5.6 Sol</span>", "<div><span>GPT-5.6 Sol</span><span>Será descontinuado em 4 de dezembro</span></div>");
     await page.setContent(html);
     const worker = Object.create(ChatGptBrowserWorker.prototype);
     const caps = { localToolsEnabled: false, solAvailable: true, extraHighAvailable: false, proAvailable: false };
